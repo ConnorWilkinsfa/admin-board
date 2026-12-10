@@ -104,6 +104,9 @@ button{cursor:pointer}
 .link{background:none;border:0;color:var(--mute);text-decoration:underline;padding:8px 0;font-size:14px}
 .out{background:none;border:1px solid var(--line);border-radius:10px;height:44px;padding:0 12px;color:var(--mute)}
 .out:hover{color:var(--ink)}
+.alist{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:6px}
+.alist li{display:flex;align-items:center;gap:8px;background:var(--bg);border-radius:10px;padding:6px 6px 6px 12px;overflow-wrap:anywhere}
+.alist li span{flex:1}
 @media(max-width:600px){
 html,body{height:auto}
 body{overflow:auto}
@@ -124,6 +127,7 @@ body{overflow:auto}
   <span class="grow"></span>
   <input class="search" id="search" type="search" placeholder="Search files" aria-label="Search files">
   <button class="plus" id="plus" aria-label="Create a folder or file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>New</button>
+  <button class="out" id="admins" hidden>Admins</button>
   <button class="out" id="signout" hidden>Sign out</button>
 </header>
 <div class="gate" id="gate">
@@ -131,10 +135,7 @@ body{overflow:auto}
     <h2>Admin board</h2>
     <p id="g-sub">Sign in with your admin account.</p>
     <div id="g-login">
-      <div class="f"><label for="g-email">Email</label><input id="g-email" type="email" autocomplete="username"></div>
-      <div class="f"><label for="g-pass">Password</label><input id="g-pass" type="password" autocomplete="current-password"></div>
-      <button class="btn main" id="g-go">Sign in</button>
-      <button type="button" class="link" id="g-reset">Forgot password?</button>
+      <button type="button" class="btn main" id="g-go">Sign in with Google</button>
     </div>
     <div id="g-name" hidden>
       <div class="f"><label for="g-nick">Your name on the board</label><input id="g-nick" maxlength="40" autocomplete="nickname"></div>
@@ -161,12 +162,19 @@ body{overflow:auto}
     <div class="row"><button type="button" class="btn" id="m-cancel">Cancel</button><button class="btn main">Create</button></div>
   </form>
 </div>
+<div class="modal" id="amodal" role="dialog" aria-modal="true" aria-labelledby="a-title">
+  <h3 id="a-title">Admins</h3>
+  <p class="by" style="margin-top:0">Only these Google accounts can open the board. Only the owner can change this list.</p>
+  <ul id="a-list" class="alist"></ul>
+  <form id="a-form" class="row"><input id="a-email" type="email" placeholder="name@gmail.com" aria-label="Admin email" style="flex:3 1 180px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px"><button class="btn main">Add</button></form>
+  <div class="row" style="margin-top:12px"><button type="button" class="btn" id="a-close">Done</button></div>
+</div>
 <div class="toast" id="toast" role="status"><span id="t-msg"></span><button id="t-undo" hidden>Undo</button></div>
 
 <script type="module">
 import {firebaseConfig} from './config.js';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut,sendPasswordResetEmail} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import {getAuth,onAuthStateChanged,signInWithPopup,GoogleAuthProvider,signOut} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import {getFirestore,collection,doc,setDoc,deleteDoc,onSnapshot,getDoc} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 {
 const $=s=>document.querySelector(s);
@@ -332,8 +340,9 @@ $('#m-form').addEventListener('submit',e=>{
   closeModal();
 });
 $('#plus').addEventListener('click',()=>openModal(newType||'file',''));
-$('#scrim').addEventListener('click',()=>{closeModal();closeDrawer()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeModal();closeDrawer()}});
+const closeAll=()=>{closeModal();closeDrawer();$('#amodal').classList.remove('on');$('#scrim').classList.remove('on')};
+$('#scrim').addEventListener('click',closeAll);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAll()});
 
 /* board interactions */
 $('#board').addEventListener('click',e=>{
@@ -390,10 +399,10 @@ function demo(){
   render();
 }
 render();
-const gate=$('#gate'),gErr=$('#g-err');
-const showGate=step=>{gate.classList.add('on');$('#g-login').hidden=step!=='login';$('#g-name').hidden=step!=='name';$('#g-sub').textContent=step==='name'?'One last thing: what should the others see as your name?':'Sign in with your admin account.';gErr.textContent='';setTimeout(()=>(step==='name'?$('#g-nick'):$('#g-email')).focus(),30)};
+const gate=$('#gate'),gErr=$('#g-err');let gateMsg='';
+const showGate=step=>{gate.classList.add('on');$('#g-login').hidden=step!=='login';$('#g-name').hidden=step!=='name';$('#g-sub').textContent=step==='name'?'One last thing: what should the others see as your name?':'Sign in with your admin Google account.';gErr.textContent=gateMsg;gateMsg='';setTimeout(()=>(step==='name'?$('#g-nick'):$('#g-email')).focus(),30)};
 let unsubs=[];
-const authMsg=c=>({'auth/invalid-credential':'Wrong email or password.','auth/invalid-email':'That email does not look right.','auth/too-many-requests':'Too many tries. Wait a minute and try again.','auth/network-request-failed':'No connection. Check your internet.'}[c]||'Could not sign in.');
+const authMsg=c=>({'auth/popup-closed-by-user':'Sign-in window was closed. Try again.','auth/popup-blocked':'Your browser blocked the sign-in window. Allow pop-ups for this site and try again.','auth/network-request-failed':'No connection. Check your internet.','auth/unauthorized-domain':'This web address is not allowed to sign in yet.'}[c]||'Could not sign in.');
 if(!firebaseConfig||!firebaseConfig.apiKey||firebaseConfig.apiKey.startsWith('PASTE')){demo()}
 else{
   const app=initializeApp(firebaseConfig),auth=getAuth(app);db=getFirestore(app);
@@ -404,22 +413,32 @@ else{
       try{await setDoc(doc(db,'members',me),{name:n,email:auth.currentUser.email||''});gate.classList.remove('on');startBoard()}catch(err){gErr.textContent='Your account is not on the admin list.'}
       return;
     }
-    try{await signInWithEmailAndPassword(auth,$('#g-email').value.trim(),$('#g-pass').value)}catch(err){gErr.textContent=authMsg(err.code)}
   });
-  $('#g-reset').addEventListener('click',async()=>{
-    const em=$('#g-email').value.trim();if(!em){gErr.textContent='Type your email first, then press this again.';return}
-    try{await sendPasswordResetEmail(auth,em);gErr.textContent='Reset email sent. Check your inbox.'}catch(err){gErr.textContent=authMsg(err.code)}
+  $('#g-go').addEventListener('click',async()=>{
+    gErr.textContent='';
+    try{await signInWithPopup(auth,new GoogleAuthProvider())}catch(err){gErr.textContent=authMsg(err.code)}
   });
   $('#signout').addEventListener('click',()=>signOut(auth));
+  /* admins list (config/admins.emails); rules let only the owner change it */
+  let adminEmails=[];
+  const drawAdmins=()=>{$('#a-list').innerHTML=adminEmails.length?adminEmails.map(e=>`<li><span>${esc(e)}</span><button class="ib" data-rm="${esc(e)}" aria-label="Remove ${esc(e)}">&#10005;</button></li>`).join(''):'<li><span>No extra admins yet. Only the owner can get in.</span></li>'};
+  const saveAdmins=async next=>{try{await setDoc(doc(db,'config','admins'),{emails:next});adminEmails=next;drawAdmins()}catch(err){toast('Only the owner can change the admin list.')}};
+  $('#admins').addEventListener('click',async()=>{
+    try{const s=await getDoc(doc(db,'config','admins'));adminEmails=s.exists()?(s.data().emails||[]):[]}catch(err){adminEmails=[]}
+    drawAdmins();$('#amodal').classList.add('on');$('#scrim').classList.add('on');
+  });
+  $('#a-close').addEventListener('click',()=>{$('#amodal').classList.remove('on');$('#scrim').classList.remove('on')});
+  $('#a-form').addEventListener('submit',e=>{e.preventDefault();const v=$('#a-email').value.trim().toLowerCase();if(!v||!v.includes('@')||adminEmails.includes(v))return;$('#a-email').value='';saveAdmins([...adminEmails,v])});
+  $('#a-list').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b)saveAdmins(adminEmails.filter(x=>x!==b.dataset.rm))});
   onAuthStateChanged(auth,async u=>{
     unsubs.forEach(f=>f());unsubs=[];items=new Map();closeDrawer();
-    if(!u){me='';$('#signout').hidden=true;mode='loading';render();showGate('login');return}
-    me=u.uid;$('#signout').hidden=false;
+    if(!u){me='';$('#signout').hidden=true;$('#admins').hidden=true;mode='loading';render();showGate('login');return}
+    me=u.uid;$('#signout').hidden=false;$('#admins').hidden=false;
     try{
       const m=await getDoc(doc(db,'members',me));
-      if(!m.exists()){showGate('name');return}
+      if(!m.exists()){showGate('name');$('#g-nick').value=u.displayName||'';return}
       gate.classList.remove('on');startBoard();
-    }catch(err){showGate('login');gErr.textContent='This account is not on the admin list. Ask the owner to add your email.';signOut(auth)}
+    }catch(err){gateMsg=`${u.email||'This account'} is not on the admin list. Ask the owner to add it.`;await signOut(auth)}
   });
   function startBoard(){
     mode='loading';render();
