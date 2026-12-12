@@ -342,6 +342,17 @@ table.tt{border-collapse:collapse;width:100%;min-width:760px}
 .wsw{width:26px;height:26px;border-radius:50%;border:2px solid transparent;background:var(--c);margin:0 2px;padding:0;box-shadow:inset 0 0 0 2px var(--panel)}
 .wsw.on{border-color:var(--ink)}
 .wbt .tb{height:34px}
+.wbrow{display:contents}
+.wbt{gap:8px;padding-top:6px;padding-bottom:6px}
+.wsl{display:flex;align-items:center;gap:6px;padding:0 8px;font-size:12.5px;color:var(--mute);height:34px}
+.wsl input{width:84px;accent-color:var(--acc)}
+.wsl b{min-width:30px;color:var(--ink);font-weight:600;font-size:12.5px}
+.wcp{width:28px;height:28px;border:2px solid var(--line);border-radius:8px;background:none;padding:1px;margin-left:4px;cursor:pointer}
+.wcp::-webkit-color-swatch-wrapper{padding:0}.wcp::-webkit-color-swatch{border:0;border-radius:5px}
+.wbsel{font-size:12.5px;color:var(--mute);padding:0 8px}
+.wbsel:empty{display:none}
+.wbdrop{position:absolute;inset:10px;border:2px dashed var(--acc);border-radius:14px;background:color-mix(in srgb,var(--acc) 8%,transparent);display:none;place-items:center;font:700 18px/1.2 Sora,sans-serif;color:var(--ink);pointer-events:none;z-index:3}
+.wbdrop.on{display:grid}
 .wbw{position:relative;flex:1;min-height:300px;overflow:hidden;touch-action:none}
 .wbw canvas{position:absolute;inset:0;display:block;touch-action:none}
 .wbempty{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);text-align:center;color:var(--faint);pointer-events:none;max-width:340px}
